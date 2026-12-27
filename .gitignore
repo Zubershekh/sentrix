@@ -1,0 +1,19 @@
+# Python cache & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime SQLite database & local secrets
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

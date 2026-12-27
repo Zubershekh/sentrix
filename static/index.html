@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SENTRIX Control Station — TECHEXPO 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/sentrix.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Grouped Left Sidebar -->
+    <aside id="app-sidebar" class="sidebar" aria-label="Module sidebar">
+      <div>
+        <div class="sidebar-brand">
+          <div class="brand-mark">
+            <span class="brand-icon">
+              <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">precision_manufacturing</span>
+            </span>
+            <div class="sidebar-label" style="min-width:0;">
+              <span class="t-label-md" style="display:block;letter-spacing:0.04em;">SENTRIX</span>
+              <span class="t-mono-sm c-muted" style="display:block;">TECHEXPO 2027</span>
+            </div>
+          </div>
+          <button id="sidebar-toggle" type="button" class="icon-btn" aria-label="Toggle sidebar">
+            <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Primary navigation"></nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span id="ws-dot" class="dot dot-muted" aria-hidden="true"></span>
+            <span id="ws-label" class="sidebar-label t-label-sm c-muted">WS: Connecting</span>
+          </div>
+          <span class="sidebar-label t-mono-sm c-muted">v1.0</span>
+        </div>
+
+        <div class="user-card">
+          <div class="user-avatar">
+            <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">person</span>
+          </div>
+          <div class="sidebar-label" style="min-width:0;flex:1;">
+            <span id="sidebar-user-name" class="t-label-md" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Not signed in</span>
+            <span id="sidebar-user-role" class="t-body-sm c-muted" style="display:block;">Role: —</span>
+          </div>
+          <button id="sidebar-logout-btn" type="button" class="icon-btn sidebar-label" title="Sign out" aria-label="Sign out">
+            <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <!-- Global Top Status Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" type="button" class="icon-btn mobile-menu-btn" aria-label="Open navigation">
+            <span class="material-symbols-outlined" style="font-size:20px" aria-hidden="true">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:6px;" class="t-mono-sm c-muted">
+            <span>SENTRIX</span>
+            <span>/</span>
+            <span id="hdr-module-title" style="color:var(--on-surface);">Overview Dashboard</span>
+          </nav>
+          <span id="hdr-status-pill" class="pill pill-success">
+            <span class="dot dot-sm dot-success" aria-hidden="true"></span>
+            <span id="hdr-rover-status">SENTRIX-01 • Online</span>
+          </span>
+          <a href="#/operating-modes" id="hdr-mode-link" class="t-mono-sm c-muted">Mode: Standby</a>
+          <span class="t-mono-sm c-muted">•</span>
+          <span id="hdr-voltage" class="t-mono-sm tabular-nums">11.8V</span>
+        </div>
+
+        <div class="topbar-right">
+          <a href="#/alerts-notifications" aria-label="Alerts and notifications" class="notif-badge-btn">
+            <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">notifications</span>
+            <span id="hdr-alert-count" class="notif-count">0</span>
+          </a>
+          <span id="live-clock" class="t-mono-sm c-muted tabular-nums">--:--:-- UTC</span>
+          <button id="global-estop" type="button" class="btn btn-danger">
+            <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">emergency_home</span>
+            <span>Emergency Stop</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Latched Emergency Stop Banner -->
+      <div id="estop-banner" class="estop-banner" hidden>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="material-symbols-outlined c-error" style="font-size:18px" aria-hidden="true">warning</span>
+          <span class="t-label-lg c-error">EMERGENCY STOP LATCHED — Movement disabled until deliberate safe reset.</span>
+        </div>
+        <button id="estop-reset" type="button" class="btn btn-sm">Deliberate Safe Reset</button>
+      </div>
+
+      <!-- Active Module Viewport -->
+      <main id="app-main" class="workspace" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Authentication Modal -->
+  <div id="auth-modal" class="modal-backdrop" hidden>
+    <form id="auth-form" class="modal-card">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="brand-icon">
+          <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">lock</span>
+        </span>
+        <div>
+          <h2 class="t-headline-md">SENTRIX Operator Sign-In</h2>
+          <p class="t-body-sm c-muted" style="margin:2px 0 0;">Authenticated session required for control &amp; telemetry.</p>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="login-username">Username</label>
+        <input id="login-username" class="input" type="text" autocomplete="username" value="operator01" required>
+      </div>
+      <div>
+        <label class="field-label" for="login-password">Password</label>
+        <input id="login-password" class="input" type="password" autocomplete="current-password" value="SentrixOp!2027" required>
+      </div>
+
+      <div id="login-error" class="callout-left err t-body-sm c-error" hidden></div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:8px 12px;">Sign In to Control Station</button>
+
+      <div style="border-top:1px solid var(--outline-variant);padding-top:12px;">
+        <span class="t-mono-sm c-muted" style="display:block;margin-bottom:8px;">TECHEXPO DEMO ACCOUNTS (CLICK TO FILL)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm demo-fill" data-u="operator01" data-p="SentrixOp!2027">Operator 01</button>
+          <button type="button" class="btn btn-sm demo-fill" data-u="admin" data-p="SentrixAdmin!2027">Admin</button>
+          <button type="button" class="btn btn-sm demo-fill" data-u="viewer01" data-p="SentrixView!2027">Viewer</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

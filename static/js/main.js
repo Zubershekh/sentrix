@@ -1,0 +1,249 @@
+import { MODULES, store } from './store.js';
+import { esc } from './ui.js';
+import {
+  renderOverview,
+  renderRobotControl,
+  renderOperatingModes,
+  renderMissionSessions,
+  renderEmergencySafety,
+} from './views/operations.js';
+import {
+  renderSensorMonitoring,
+  renderBatteryPower,
+  renderMotorManagement,
+  renderSystemHealth,
+  renderMapNavigation,
+} from './views/telemetry.js';
+import {
+  renderLiveSurveillance,
+  renderAiIntelligence,
+  renderAiEventTimeline,
+  renderAlerts,
+  renderLogs,
+  renderAnalytics,
+} from './views/monitoring.js';
+import {
+  renderDeviceManagement,
+  renderNetworkConnectivity,
+  renderSettings,
+  renderSecurityUsers,
+  renderAboutSentrix,
+} from './views/system.js';
+
+const VIEW_MAP = {
+  overview: renderOverview,
+  'robot-control': renderRobotControl,
+  'live-surveillance': renderLiveSurveillance,
+  'ai-intelligence': renderAiIntelligence,
+  'operating-modes': renderOperatingModes,
+  'mission-sessions': renderMissionSessions,
+  'emergency-safety': renderEmergencySafety,
+  'sensor-monitoring': renderSensorMonitoring,
+  'battery-power': renderBatteryPower,
+  'motor-management': renderMotorManagement,
+  'system-health': renderSystemHealth,
+  'map-navigation': renderMapNavigation,
+  'ai-event-timeline': renderAiEventTimeline,
+  'alerts-notifications': renderAlerts,
+  'logs-events': renderLogs,
+  'analytics-reports': renderAnalytics,
+  'device-management': renderDeviceManagement,
+  'network-connectivity': renderNetworkConnectivity,
+  settings: renderSettings,
+  'security-users': renderSecurityUsers,
+  'about-sentrix': renderAboutSentrix,
+};
+
+let currentRouteId = 'overview';
+let currentViewController = null;
+
+function getRouteId() {
+  const hash = location.hash.replace(/^#\/?/, '').trim();
+  return VIEW_MAP[hash] ? hash : 'overview';
+}
+
+function buildSidebar() {
+  const nav = document.getElementById('sidebar-nav');
+  const groups = ['Operations', 'Telemetry & Hardware', 'Monitoring & Records', 'System & Access'];
+  nav.innerHTML = groups
+    .map((group) => {
+      const items = MODULES.filter((m) => m.group === group);
+      return `
+      <div class="nav-group">
+        <span class="sidebar-label nav-group-title t-mono-sm">${esc(group)}</span>
+        ${items
+          .map(
+            (m) => `
+          <a href="#/${m.id}" class="nav-link" data-nav="${m.id}" data-tooltip="${esc(m.title)}">
+            <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">${m.icon}</span>
+            <span class="sidebar-label t-label-md" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.title)}</span>
+          </a>`
+          )
+          .join('')}
+      </div>`;
+    })
+    .join('');
+}
+
+function updateChrome() {
+  const mod = MODULES.find((m) => m.id === currentRouteId) || MODULES[0];
+  document.title = `${mod.title} — SENTRIX`;
+  document.getElementById('hdr-module-title').textContent = mod.title;
+
+  document.querySelectorAll('.nav-link[data-nav]').forEach((el) => {
+    const active = el.dataset.nav === currentRouteId;
+    el.classList.toggle('active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
+
+  // Auth modal & user footer
+  const authModal = document.getElementById('auth-modal');
+  if (store.user) {
+    authModal.hidden = true;
+    document.getElementById('sidebar-user-name').textContent = store.user.display_name || store.user.username;
+    document.getElementById('sidebar-user-role').textContent = `Role: ${store.user.role}`;
+  } else {
+    authModal.hidden = false;
+    document.getElementById('sidebar-user-name').textContent = 'Not signed in';
+    document.getElementById('sidebar-user-role').textContent = 'Role: —';
+  }
+
+  // WS badge
+  const wsDot = document.getElementById('ws-dot');
+  const wsLabel = document.getElementById('ws-label');
+  wsDot.className = `dot ${store.wsStatus === 'Simulated' ? 'dot-success' : store.wsStatus === 'Connecting' ? 'dot-warning' : 'dot-error'}`;
+  wsLabel.textContent = `WS: ${store.wsStatus}`;
+
+  // Rover status in topbar
+  const r = store.rover;
+  if (r) {
+    document.getElementById('hdr-rover-status').textContent = `${r.robot_id} • ${r.estop_latched ? 'E-STOP' : 'Online'}`;
+    const pill = document.getElementById('hdr-status-pill');
+    pill.className = `pill ${r.estop_latched ? 'pill-error' : 'pill-success'}`;
+    pill.querySelector('.dot').className = `dot dot-sm ${r.estop_latched ? 'dot-error' : 'dot-success'}`;
+
+    document.getElementById('hdr-mode-link').textContent = `Mode: ${r.mode}`;
+    document.getElementById('hdr-voltage').textContent = `${r.sensors.voltage_v}V`;
+    document.getElementById('hdr-alert-count').textContent = String(r.active_alert_count || 0);
+    document.getElementById('estop-banner').hidden = !r.estop_latched;
+
+    const resetBtn = document.getElementById('estop-reset');
+    const canOp = Boolean(store.user && (store.user.role === 'Admin' || store.user.role === 'Operator'));
+    resetBtn.disabled = !canOp;
+    document.getElementById('global-estop').disabled = !canOp;
+  }
+}
+
+async function renderCurrentRoute() {
+  if (currentViewController && typeof currentViewController.cleanup === 'function') {
+    currentViewController.cleanup();
+  }
+  currentViewController = null;
+  currentRouteId = getRouteId();
+  updateChrome();
+
+  const main = document.getElementById('app-main');
+  const mainCol = document.querySelector('.main-col');
+  if (mainCol) mainCol.scrollTop = 0;
+  if (!store.user) {
+    main.innerHTML = `<div class="t-body-md c-muted">Sign in to access SENTRIX Control Station.</div>`;
+    return;
+  }
+  const renderer = VIEW_MAP[currentRouteId] || renderOverview;
+  try {
+    currentViewController = (await renderer(main, store)) || null;
+  } catch (err) {
+    main.innerHTML = `<div class="callout-left err"><div class="t-title-md c-error">Error rendering view</div><div class="t-body-sm c-muted">${esc(err.message)}</div></div>`;
+  }
+}
+
+function bindGlobalEvents() {
+  const sidebar = document.getElementById('app-sidebar');
+  const railTip = document.createElement('div');
+  railTip.className = 'rail-tooltip';
+  railTip.hidden = true;
+  document.body.appendChild(railTip);
+
+  document.getElementById('sidebar-toggle').addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+    railTip.hidden = true;
+  });
+  document.getElementById('sidebar-nav').addEventListener('mouseover', (e) => {
+    if (!sidebar.classList.contains('collapsed')) return;
+    const link = e.target.closest('.nav-link[data-tooltip]');
+    if (!link) return;
+    const rect = link.getBoundingClientRect();
+    railTip.textContent = link.dataset.tooltip;
+    railTip.style.left = `${Math.round(rect.right + 10)}px`;
+    railTip.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+    railTip.style.transform = 'translateY(-50%)';
+    railTip.hidden = false;
+  });
+  document.getElementById('sidebar-nav').addEventListener('mouseout', (e) => {
+    if (!e.target.closest('.nav-link')) return;
+    railTip.hidden = true;
+  });
+  sidebar.addEventListener('scroll', () => { railTip.hidden = true; });
+  document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+    sidebar.classList.toggle('mobile-open');
+  });
+  document.getElementById('sidebar-nav').addEventListener('click', (e) => {
+    if (e.target.closest('a')) sidebar.classList.remove('mobile-open');
+  });
+
+  document.getElementById('global-estop').addEventListener('click', () => store.triggerEstop());
+  document.getElementById('estop-reset').addEventListener('click', () => store.resetEstop());
+  document.getElementById('sidebar-logout-btn').addEventListener('click', () => store.logout());
+
+  // Auth form
+  document.querySelectorAll('.demo-fill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('login-username').value = btn.dataset.u;
+      document.getElementById('login-password').value = btn.dataset.p;
+    });
+  });
+
+  document.getElementById('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('login-error');
+    errEl.hidden = true;
+    try {
+      await store.login(
+        document.getElementById('login-username').value,
+        document.getElementById('login-password').value
+      );
+      await renderCurrentRoute();
+    } catch (err) {
+      errEl.hidden = false;
+      errEl.textContent = err.message;
+    }
+  });
+
+  // Live UTC clock
+  const tickClock = () => {
+    document.getElementById('live-clock').textContent = `${new Date().toISOString().substring(11, 19)} UTC`;
+  };
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  window.addEventListener('hashchange', () => renderCurrentRoute());
+
+  store.subscribe((st, kind) => {
+    updateChrome();
+    if (kind === 'auth') {
+      renderCurrentRoute();
+    } else if (currentViewController && typeof currentViewController.onTelemetry === 'function') {
+      currentViewController.onTelemetry(st);
+    }
+  });
+}
+
+async function init() {
+  buildSidebar();
+  bindGlobalEvents();
+  await store.checkSession();
+  await renderCurrentRoute();
+}
+
+init();
