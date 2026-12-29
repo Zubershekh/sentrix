@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: sentrix-control-station
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: SENTRIX_HOST
+        value: "0.0.0.0"
+      - key: SENTRIX_JWT_SECRET
+        generateValue: true

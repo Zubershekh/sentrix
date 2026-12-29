@@ -30,6 +30,10 @@ class SentrixSafetyAndApiTests(AioHTTPTestCase):
         return data["token"]
 
     async def test_unauthenticated_blocked_and_safe_boot_state(self) -> None:
+        health = await self.client.get("/healthz")
+        self.assertEqual(health.status, 200)
+        self.assertEqual((await health.json())["status"], "ok")
+
         resp = await self.client.get("/api/state")
         self.assertEqual(resp.status, 401)
 

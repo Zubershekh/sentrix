@@ -11,8 +11,13 @@ STATIC_DIR = BASE_DIR / "static"
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = Path(os.environ.get("SENTRIX_DB_PATH", str(DATA_DIR / "sentrix.db")))
 
-HOST = os.environ.get("SENTRIX_HOST", "127.0.0.1")
-PORT = int(os.environ.get("SENTRIX_PORT", "8080"))
+_DEFAULT_HOST = (
+    "0.0.0.0"
+    if any(k in os.environ for k in ("PORT", "RENDER", "RAILWAY_ENVIRONMENT", "FLY_APP_NAME"))
+    else "127.0.0.1"
+)
+HOST = os.environ.get("SENTRIX_HOST") or _DEFAULT_HOST
+PORT = int(os.environ.get("SENTRIX_PORT") or os.environ.get("PORT") or "8080")
 
 # Persist ephemeral secret across reloads in dev if provided, otherwise generate securely.
 JWT_SECRET = os.environ.get("SENTRIX_JWT_SECRET") or secrets.token_hex(32)

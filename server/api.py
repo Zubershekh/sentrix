@@ -40,6 +40,11 @@ async def _json_body(request: web.Request) -> dict[str, Any]:
         return {}
 
 
+def _is_https(request: web.Request) -> bool:
+    forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+    return request.secure or forwarded_proto == "https"
+
+
 async def handle_login(request: web.Request) -> web.Response:
     db: Database = request.app["db"]
     body = await _json_body(request)
@@ -53,7 +58,7 @@ async def handle_login(request: web.Request) -> web.Response:
     token, session_info = create_session_token(db, user)
     db.add_log("security", "auth-guard", "Info", user["username"], f"Session started (Role: {user['role']}).")
     resp = web.json_response({"ok": True, "user": session_info, "token": token})
-    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="Lax", path="/")
+    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="Lax", secure=_is_https(request), path="/")
     return resp
 
 
@@ -68,7 +73,7 @@ async def handle_logout(request: web.Request) -> web.Response:
         db.add_log("security", "auth-guard", "Info", session["username"], "Operator signed out; session revoked.")
         await hub.broadcast_state()
     resp = web.json_response({"ok": True})
-    resp.del_cookie(COOKIE_NAME, path="/")
+    resp.del_cookie(COOKIE_NAME, path="/", secure=_is_https(request))
     return resp
 
 

@@ -39,9 +39,13 @@ def create_app(db_path: Path | str = DB_PATH) -> web.Application:
     register_api_routes(app)
     app.router.add_get("/ws", hub.handle_ws)
 
+    async def health_handler(_request: web.Request) -> web.Response:
+        return web.json_response({"status": "ok"})
+
     async def index_handler(_request: web.Request) -> web.FileResponse:
         return web.FileResponse(STATIC_DIR / "index.html")
 
+    app.router.add_get("/healthz", health_handler)
     app.router.add_get("/", index_handler)
     app.router.add_static("/static/", path=STATIC_DIR, name="static")
 
