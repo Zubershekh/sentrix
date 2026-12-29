@@ -240,7 +240,7 @@ export function renderMotorManagement(root, store) {
         await store.refreshState();
         renderMotorManagement(root, store);
       } catch (err) {
-        alert(err.message);
+        store.setToast(err.message, 'error');
       }
     });
   });

@@ -159,12 +159,40 @@ async function renderCurrentRoute() {
   }
 }
 
+function showToast(toast) {
+  const stack = document.getElementById('toast-stack');
+  if (!stack || !toast) return;
+  const el = document.createElement('div');
+  el.className = `toast toast-${toast.level || 'info'}`;
+  el.innerHTML = `
+    <span>${esc(toast.msg)}</span>
+    <button type="button" class="icon-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;" aria-label="Dismiss notification">
+      <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">close</span>
+    </button>
+  `;
+  const remove = () => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  };
+  el.querySelector('button').addEventListener('click', remove);
+  stack.appendChild(el);
+  while (stack.children.length > 4) {
+    stack.removeChild(stack.firstChild);
+  }
+  setTimeout(remove, 3800);
+}
+
 function bindGlobalEvents() {
   const sidebar = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
   const railTip = document.createElement('div');
   railTip.className = 'rail-tooltip';
   railTip.hidden = true;
   document.body.appendChild(railTip);
+
+  const setMobileMenu = (open) => {
+    sidebar.classList.toggle('mobile-open', open);
+    if (backdrop) backdrop.hidden = !open;
+  };
 
   document.getElementById('sidebar-toggle').addEventListener('click', () => {
     sidebar.classList.toggle('collapsed');
@@ -187,15 +215,39 @@ function bindGlobalEvents() {
   });
   sidebar.addEventListener('scroll', () => { railTip.hidden = true; });
   document.getElementById('mobile-menu-btn').addEventListener('click', () => {
-    sidebar.classList.toggle('mobile-open');
+    setMobileMenu(!sidebar.classList.contains('mobile-open'));
+  });
+  document.getElementById('sidebar-close-mobile')?.addEventListener('click', () => setMobileMenu(false));
+  backdrop?.addEventListener('click', () => setMobileMenu(false));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
+      setMobileMenu(false);
+    }
   });
   document.getElementById('sidebar-nav').addEventListener('click', (e) => {
-    if (e.target.closest('a')) sidebar.classList.remove('mobile-open');
+    if (e.target.closest('a')) setMobileMenu(false);
   });
 
-  document.getElementById('global-estop').addEventListener('click', () => store.triggerEstop());
-  document.getElementById('estop-reset').addEventListener('click', () => store.resetEstop());
-  document.getElementById('sidebar-logout-btn').addEventListener('click', () => store.logout());
+  document.getElementById('global-estop').addEventListener('click', async () => {
+    try {
+      await store.triggerEstop();
+      store.setToast('Emergency Stop latched — all motors halted.', 'error');
+    } catch (err) {
+      store.setToast(err.message, 'error');
+    }
+  });
+  document.getElementById('estop-reset').addEventListener('click', async () => {
+    try {
+      await store.resetEstop();
+      store.setToast('Emergency Stop reset — rover returned to Standby.', 'success');
+    } catch (err) {
+      store.setToast(err.message, 'error');
+    }
+  });
+  document.getElementById('sidebar-logout-btn').addEventListener('click', async () => {
+    await store.logout();
+    store.setToast('Signed out safely.', 'info');
+  });
 
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href="/api/logs/export.csv"]');
@@ -215,7 +267,18 @@ function bindGlobalEvents() {
     btn.addEventListener('click', () => {
       document.getElementById('login-username').value = btn.dataset.u;
       document.getElementById('login-password').value = btn.dataset.p;
+      document.querySelectorAll('.demo-fill').forEach((b) => b.classList.remove('btn-primary'));
+      btn.classList.add('btn-primary');
     });
+  });
+
+  const pwInput = document.getElementById('login-password');
+  const pwToggle = document.getElementById('toggle-login-pw');
+  pwToggle?.addEventListener('click', () => {
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    pwToggle.querySelector('.material-symbols-outlined').textContent = show ? 'visibility_off' : 'visibility';
   });
 
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
@@ -244,6 +307,10 @@ function bindGlobalEvents() {
   window.addEventListener('hashchange', () => renderCurrentRoute());
 
   store.subscribe((st, kind) => {
+    if (kind === 'toast') {
+      showToast(st.toast);
+      return;
+    }
     updateChrome();
     if (kind === 'auth') {
       renderCurrentRoute();

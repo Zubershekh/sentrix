@@ -329,9 +329,10 @@ export function renderRobotControl(root, store) {
     try {
       await store.api('/api/control/mode', { method: 'POST', body: JSON.stringify({ mode: 'Manual Control' }) });
       await store.refreshState();
+      store.setToast('Manual Control enabled.', 'success');
       renderRobotControl(root, store);
     } catch (err) {
-      alert(err.message);
+      store.setToast(err.message, 'error');
     }
   });
 
@@ -340,22 +341,25 @@ export function renderRobotControl(root, store) {
     try {
       await store.api('/api/control/lock', { method: 'POST', body: JSON.stringify({ action }) });
       await store.refreshState();
+      store.setToast(action === 'claim' ? 'Control lock claimed.' : 'Control lock released.', 'info');
       renderRobotControl(root, store);
     } catch (err) {
-      alert(err.message);
+      store.setToast(err.message, 'error');
     }
   });
 
   root.querySelector('#rc-lock-btn')?.addEventListener('click', async () => {
     try {
+      const nextLocked = !store.rover?.movement_locked;
       await store.api('/api/control/lock', {
         method: 'POST',
-        body: JSON.stringify({ action: 'lock_movement', locked: !store.rover?.movement_locked }),
+        body: JSON.stringify({ action: 'lock_movement', locked: nextLocked }),
       });
       await store.refreshState();
+      store.setToast(nextLocked ? 'Movement lock engaged.' : 'Movement lock released.', 'info');
       renderRobotControl(root, store);
     } catch (err) {
-      alert(err.message);
+      store.setToast(err.message, 'error');
     }
   });
 
@@ -363,6 +367,7 @@ export function renderRobotControl(root, store) {
 
   root.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
     const dir = btn.dataset.dir;
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('pointerdown', (e) => {
       if (btn.disabled) return;
       e.preventDefault();
@@ -443,15 +448,17 @@ export function renderRobotControl(root, store) {
       store.stopHoldMotion(true);
     }
   };
+  const onBlur = () => store.stopHoldMotion(true);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => store.stopHoldMotion(true));
+  window.addEventListener('blur', onBlur);
 
   return {
     cleanup() {
       store.stopHoldMotion(true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     },
     onTelemetry(st) {
       const r = st.rover;

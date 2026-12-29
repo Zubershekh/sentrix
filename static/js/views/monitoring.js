@@ -240,9 +240,10 @@ export async function renderAiEventTimeline(root, store) {
     );
     root.querySelector('#aet-count').textContent = `${filtered.length} EVENTS (DEMO)`;
     const listEl = root.querySelector('#aet-list');
-    listEl.innerHTML = filtered
-      .map(
-        (e) => `
+    listEl.innerHTML = filtered.length
+      ? filtered
+          .map(
+            (e) => `
       <div class="clickable-row ${e.id === selectedId ? 'selected' : ''}" data-eid="${esc(e.id)}">
         <div style="min-width:0;">
           <div class="t-title-md"><span class="t-mono-sm c-muted">${esc(e.id)}</span> ${esc(e.object_label)}</div>
@@ -253,8 +254,9 @@ export async function renderAiEventTimeline(root, store) {
           ${statusPill('DEMO', 'warning')}
         </div>
       </div>`
-      )
-      .join('');
+          )
+          .join('')
+      : `<div class="empty-state t-body-sm">No matching AI events. Try clearing your filters.</div>`;
 
     listEl.querySelectorAll('[data-eid]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -403,10 +405,12 @@ export async function renderLogs(root, store) {
     const res = await store.api(`/api/logs?search=${q}&category=${cat}&source=${src}&severity=${sev}&limit=250`);
     const tbody = root.querySelector('#logs-tbody');
     if (!tbody) return;
-    tbody.innerHTML = (res.logs || [])
-      .map((l) => {
-        const varCls = l.severity === 'Critical' ? 'error' : l.severity === 'Warning' ? 'warning' : 'success';
-        return `
+    const logs = res.logs || [];
+    tbody.innerHTML = logs.length
+      ? logs
+          .map((l) => {
+            const varCls = l.severity === 'Critical' ? 'error' : l.severity === 'Warning' ? 'warning' : 'success';
+            return `
         <tr>
           <td class="t-mono-sm c-muted tabular-nums" style="white-space:nowrap;">${esc(l.timestamp)}</td>
           <td class="t-mono-sm">${esc(l.category)}</td>
@@ -415,8 +419,9 @@ export async function renderLogs(root, store) {
           <td>${statusPill(l.severity, varCls)}</td>
           <td>${esc(l.description)}</td>
         </tr>`;
-      })
-      .join('');
+          })
+          .join('')
+      : `<tr><td colspan="6" class="empty-state">No matching logs found. Try adjusting search or filters.</td></tr>`;
   };
 
   ['#log-search', '#log-category', '#log-source', '#log-severity'].forEach((sel) => {

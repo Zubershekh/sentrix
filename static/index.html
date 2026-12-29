@@ -24,8 +24,11 @@
               <span class="t-mono-sm c-muted" style="display:block;">TECHEXPO 2027</span>
             </div>
           </div>
-          <button id="sidebar-toggle" type="button" class="icon-btn" aria-label="Toggle sidebar">
+          <button id="sidebar-toggle" type="button" class="icon-btn desktop-only-btn" aria-label="Toggle sidebar">
             <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">dock_to_left</span>
+          </button>
+          <button id="sidebar-close-mobile" type="button" class="icon-btn mobile-close-btn" aria-label="Close navigation">
+            <span class="material-symbols-outlined" style="font-size:20px" aria-hidden="true">close</span>
           </button>
         </div>
 
@@ -55,6 +58,7 @@
         </div>
       </div>
     </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
     <!-- Main Column -->
     <div class="main-col">
@@ -64,17 +68,17 @@
           <button id="mobile-menu-btn" type="button" class="icon-btn mobile-menu-btn" aria-label="Open navigation">
             <span class="material-symbols-outlined" style="font-size:20px" aria-hidden="true">menu</span>
           </button>
-          <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:6px;" class="t-mono-sm c-muted">
-            <span>SENTRIX</span>
-            <span>/</span>
-            <span id="hdr-module-title" style="color:var(--on-surface);">Overview Dashboard</span>
+          <nav aria-label="Breadcrumb" class="topbar-crumb t-mono-sm c-muted">
+            <span class="topbar-brand-crumb">SENTRIX</span>
+            <span class="topbar-brand-crumb">/</span>
+            <span id="hdr-module-title" class="topbar-page-title" style="color:var(--on-surface);">Overview Dashboard</span>
           </nav>
           <span id="hdr-status-pill" class="pill pill-success">
             <span class="dot dot-sm dot-success" aria-hidden="true"></span>
             <span id="hdr-rover-status">SENTRIX-01 • Online</span>
           </span>
           <a href="#/operating-modes" id="hdr-mode-link" class="t-mono-sm c-muted">Mode: Standby</a>
-          <span class="t-mono-sm c-muted">•</span>
+          <span id="hdr-mode-sep" class="t-mono-sm c-muted">•</span>
           <span id="hdr-voltage" class="t-mono-sm tabular-nums">11.8V</span>
         </div>
 
@@ -84,9 +88,10 @@
             <span id="hdr-alert-count" class="notif-count">0</span>
           </a>
           <span id="live-clock" class="t-mono-sm c-muted tabular-nums">--:--:-- UTC</span>
-          <button id="global-estop" type="button" class="btn btn-danger">
+          <button id="global-estop" type="button" class="btn btn-danger" aria-label="Emergency Stop">
             <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">emergency_home</span>
-            <span>Emergency Stop</span>
+            <span class="estop-label-full">Emergency Stop</span>
+            <span class="estop-label-short">E-STOP</span>
           </button>
         </div>
       </header>
@@ -124,7 +129,12 @@
       </div>
       <div>
         <label class="field-label" for="login-password">Password</label>
-        <input id="login-password" class="input" type="password" autocomplete="current-password" value="SentrixOp!2027" required>
+        <div class="password-field">
+          <input id="login-password" class="input" type="password" autocomplete="current-password" value="SentrixOp!2027" required>
+          <button id="toggle-login-pw" type="button" class="icon-btn password-toggle" aria-label="Show password">
+            <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">visibility</span>
+          </button>
+        </div>
       </div>
 
       <div id="login-error" class="callout-left err t-body-sm c-error" hidden></div>
@@ -141,6 +151,8 @@
       </div>
     </form>
   </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="/static/js/main.js"></script>
 </body>
