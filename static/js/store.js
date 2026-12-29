@@ -2,6 +2,8 @@
  * Reactive state store + WebSocket client + dead-man lease manager for SENTRIX.
  */
 
+import { SimBackend } from './sim-backend.js';
+
 export const MODULES = [
   // Operations
   { id: 'overview', num: '01', group: 'Operations', title: 'Overview Dashboard', icon: 'dashboard' },
@@ -33,6 +35,8 @@ export const MODULES = [
 class SentrixStore {
   constructor() {
     this.user = null;
+    this.demoMode = false;
+    this._sim = null;
     this.wsStatus = 'Disconnected';
     this.rover = null;
     this.telemetryHistory = [];
@@ -67,20 +71,51 @@ class SentrixStore {
     this.notify('toast');
   }
 
+  _activateDemoMode() {
+    if (!this._sim) {
+      this._sim = new SimBackend();
+    }
+    this.demoMode = true;
+    return this._sim;
+  }
+
   async api(path, options = {}) {
-    const res = await fetch(path, {
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-      ...options,
-    });
+    if (this.demoMode) {
+      try {
+        return await this._sim.api(path, options);
+      } catch (err) {
+        if (err.status === 401 && path !== '/api/auth/login') {
+          this.user = null;
+          this.disconnectWs();
+          this.notify('auth');
+        }
+        throw err;
+      }
+    }
+
+    let res;
+    try {
+      res = await fetch(path, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+    } catch {
+      return await this._activateDemoMode().api(path, options);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+      return await this._activateDemoMode().api(path, options);
+    }
+
     if (res.status === 401 && path !== '/api/auth/login') {
       this.user = null;
       this.disconnectWs();
       this.notify('auth');
       throw new Error('Authentication required');
     }
-    const contentType = res.headers.get('content-type') || '';
-    const data = contentType.includes('application/json') ? await res.json() : await res.text();
+    const data = await res.json();
     if (!res.ok) {
       const detail = (data && (data.reason || data.message || data.error)) || res.statusText;
       throw new Error(detail);
@@ -134,6 +169,16 @@ class SentrixStore {
 
   connectWs() {
     if (!this.user) return;
+    if (this.demoMode && this._sim) {
+      this.wsStatus = 'Static Sim';
+      this._sim.startLoops((kind) => {
+        this.rover = this._sim.snapshot();
+        this.telemetryHistory = this._sim.telemetryHistory;
+        this.notify(kind);
+      });
+      this.notify('ws');
+      return;
+    }
     if (this._ws && (this._ws.readyState === WebSocket.OPEN || this._ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -190,6 +235,9 @@ class SentrixStore {
   disconnectWs() {
     clearTimeout(this._reconnectTimer);
     this.stopHoldMotion(false);
+    if (this.demoMode && this._sim) {
+      this._sim.stopLoops();
+    }
     if (this._ws) {
       this._ws.onclose = null;
       this._ws.close();
@@ -199,6 +247,9 @@ class SentrixStore {
   }
 
   sendWs(type, payload = {}) {
+    if (this.demoMode && this._sim) {
+      return this._sim.handleWs(type, payload);
+    }
     if (!this._ws || this._ws.readyState !== WebSocket.OPEN) {
       return false;
     }

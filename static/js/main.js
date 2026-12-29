@@ -112,7 +112,8 @@ function updateChrome() {
   // WS badge
   const wsDot = document.getElementById('ws-dot');
   const wsLabel = document.getElementById('ws-label');
-  wsDot.className = `dot ${store.wsStatus === 'Simulated' ? 'dot-success' : store.wsStatus === 'Connecting' ? 'dot-warning' : 'dot-error'}`;
+  const wsOk = store.wsStatus === 'Simulated' || store.wsStatus === 'Static Sim';
+  wsDot.className = `dot ${wsOk ? 'dot-success' : store.wsStatus === 'Connecting' ? 'dot-warning' : 'dot-error'}`;
   wsLabel.textContent = `WS: ${store.wsStatus}`;
 
   // Rover status in topbar
@@ -195,6 +196,19 @@ function bindGlobalEvents() {
   document.getElementById('global-estop').addEventListener('click', () => store.triggerEstop());
   document.getElementById('estop-reset').addEventListener('click', () => store.resetEstop());
   document.getElementById('sidebar-logout-btn').addEventListener('click', () => store.logout());
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href="/api/logs/export.csv"]');
+    if (!link || !store.demoMode || !store._sim) return;
+    e.preventDefault();
+    const csv = store._sim.exportLogsCsv();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const tmp = document.createElement('a');
+    tmp.href = URL.createObjectURL(blob);
+    tmp.download = 'sentrix-logs-utc.csv';
+    tmp.click();
+    URL.revokeObjectURL(tmp.href);
+  });
 
   // Auth form
   document.querySelectorAll('.demo-fill').forEach((btn) => {
